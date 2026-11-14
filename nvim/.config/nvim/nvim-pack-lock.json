@@ -8,6 +8,11 @@
       "rev": "ba2f33b64b996ff5530c4c45a3c432fb63aaa95b",
       "src": "https://github.com/NeogitOrg/neogit"
     },
+    "nvim-translate": {
+      "rev": "3784d6022f171eadeaa822c16e2d3262b9353e0b",
+      "src": "https://github.com/devilsakuya/nvim-translate",
+      "version": "'main'"
+    },
     "nvim-treesitter": {
       "rev": "60c0f468de3e636fa660a419d537e8033aca4e39",
       "src": "https://github.com/nvim-treesitter/nvim-treesitter",
