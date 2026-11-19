@@ -17,7 +17,7 @@ opt.cursorline = true
 opt.tabstop = 4
 opt.shiftwidth = 4
 opt.expandtab = true
-opt.smartindent = true 
+-- opt.smartindent = true  -- treesitter 的 indentexpr已经启用
 
 -- 搜索和替换
 opt.ignorecase = true
@@ -36,5 +36,4 @@ vim.opt.quickfixtextfunc = nil       --默认格式
 vim.opt.makeprg = "make"
 
 -- 同步系统剪贴板（Wayland 需要 wl-clipboard，已安装）
-vim.opt.clipboard = "unnamedplus"             
-
+-- vim.opt.clipboard = "unnamedplus"             

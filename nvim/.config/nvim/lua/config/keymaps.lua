@@ -4,6 +4,6 @@ vim.g.mapleader = " "
 local map = vim.keymap.set
 map("i","jk","<Esc>")
 
-vim.keymap.set("n","]q","<cmd>cnext<CR>")
-vim.keymap.set("n","[q","<cmd>cprev<CR>")
+map("n","<leader>w","<cmd>w<CR>")
 
+map("n","gd",vim.lsp.buf.definition,{ desc = "go to definition" })
