@@ -4,6 +4,6 @@ vim.pack.add({
 
 pcall(function()
 	require('catppuccin').setup({
-		flavour = 'mocha',
+		flavour = 'macchiato',
 	})
 end)

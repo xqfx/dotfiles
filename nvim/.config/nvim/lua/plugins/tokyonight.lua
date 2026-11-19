@@ -4,6 +4,6 @@ vim.pack.add({
 
 pcall(function()
 	require('tokyonight').setup({
-		style = "night",
+		style = "moon",
 	})
 end)
