@@ -15,7 +15,7 @@ return {
       completion = { fullFunctionSignatures = { enable = true } },
 
       inlayHints = {
-        typeHints = { enable = true, hideInferredTypes = false },  -- let x → let x: i32
+        typeHints = { enable = true, hideInferredTypes = true },  
         bindingModeHints = { enable = true },
         parameterHints   = { enable = false },
         chainingHints    = { enable = false },
