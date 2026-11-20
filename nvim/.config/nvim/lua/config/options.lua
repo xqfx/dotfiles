@@ -35,5 +35,3 @@ opt.grepformat = "%f:%l:%c:%m"
 vim.opt.quickfixtextfunc = nil       --默认格式
 vim.opt.makeprg = "make"
 
--- 同步系统剪贴板（Wayland 需要 wl-clipboard，已安装）
--- vim.opt.clipboard = "unnamedplus"             
