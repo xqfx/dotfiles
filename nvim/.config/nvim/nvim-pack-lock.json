@@ -24,6 +24,10 @@
       "rev": "bb85e4bfc8d89b0e62c8fa53ccdd13d12e2f77b3",
       "src": "https://github.com/rebelot/kanagawa.nvim"
     },
+    "mini.nvim": {
+      "rev": "b8a0af521530f8ee68c738657429eab59de6a2ae",
+      "src": "https://github.com/nvim-mini/mini.nvim"
+    },
     "neogit": {
       "rev": "ba2f33b64b996ff5530c4c45a3c432fb63aaa95b",
       "src": "https://github.com/NeogitOrg/neogit"

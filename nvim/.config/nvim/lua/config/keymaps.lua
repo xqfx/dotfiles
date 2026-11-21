@@ -5,5 +5,6 @@ local map = vim.keymap.set
 map("i","jk","<Esc>")
 
 map("n","<leader>w","<cmd>w<CR>")
+map("n","<leader>c","<cmd>cclose<CR>")
 
 map("n","gd",vim.lsp.buf.definition,{ desc = "go to definition" })
