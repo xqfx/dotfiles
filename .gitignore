@@ -1,0 +1,10 @@
+# Emacs 运行时生成，不入库
+elpa/
+eln-cache/
+backups/
+auto-saves/
+auto-save-list/
+ielm-history.eld
+places.eld
+recentf.eld
+tramp
