@@ -1,0 +1,36 @@
+pwd
+ll
+ls
+cd ../
+cargo check
+exit
+cd ~/Music/
+mpv ./
+exit
+nvim a.py
+time
+whoi
+whoim
+whoami
+clear
+clear
+exit
+cargo run
+cargo run
+clear
+cargo run
+cargo run
+cargo run
+cargo run
+cargo run
+cargo run
+cargo run
+exit
+git remote -v
+exit
+cargo run
+cargo run
+clear
+cargo run
+clear
+cargo run
