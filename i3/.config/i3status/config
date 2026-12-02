@@ -1,0 +1,76 @@
+# i3status 配置 —— 修改后执行 `i3-msg reload` 即可生效
+# 文档: man i3status
+
+general {
+    colors = true
+    interval = 2
+    output_format = "i3bar"
+}
+
+# ---- 显示顺序（去掉某行就不显示该模块）----
+order += "wireless wlp8s0"
+order += "ethernet enp9s0"
+order += "read_file NET"
+order += "read_file BAT"
+order += "cpu_temperature 0"
+order += "cpu_usage"
+order += "load"
+order += "disk /"
+order += "memory"
+order += "volume master"
+order += "time"
+
+wireless wlp8s0 {
+    format_up = "W: %quality %essid %ip"
+    format_down = "W: down"
+}
+
+ethernet enp9s0 {
+    format_up = "E: %ip"
+    format_down = "E: down"
+}
+
+read_file NET {
+    format = "%content"
+    path = "~/.cache/i3status-net"
+    min_width = "D 000K U 000K"
+}
+
+# i3status 2.15 没有 custom 模块，用 read_file 直接读电量（真实百分比）
+read_file BAT {
+    format = "BAT %content%"
+    path = "/sys/class/power_supply/BAT1/capacity"
+}
+
+cpu_temperature 0 {
+    format = "TEMP %degrees°C"
+    path = "/sys/class/thermal/thermal_zone0/temp"
+}
+
+cpu_usage {
+    format = "CPU %usage"
+}
+
+load {
+    format = "LOAD %1min"
+}
+
+disk / {
+    format = "DISK %avail"
+}
+
+memory {
+    format = "MEM %used"
+}
+
+volume master {
+    format = "VOL %volume"
+    format_muted = "VOL muted"
+    device = "default"
+    mixer = "Master"
+    mixer_idx = 0
+}
+
+time {
+    format = "%Y-%m-%d %H:%M:%S"
+}
