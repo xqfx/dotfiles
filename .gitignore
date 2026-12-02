@@ -5,7 +5,15 @@ backups/
 auto-saves/
 auto-save-list/
 ielm-history.eld
+places
 places.eld
+recentf
 recentf.eld
 tramp
 tutorial/
+eshell/
+transient/
+
+# tree-sitter 语法库是编译产物（必须匹配 Emacs 的 ABI），不入库
+tree-sitter/
+*.so

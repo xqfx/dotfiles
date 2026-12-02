@@ -27,7 +27,7 @@
 ;; ==========================================
 ;; 4. 字体
 ;; ==========================================
-(set-frame-font "Iosevka 16" nil t)
+(set-frame-font "Iosevka Nerd Font 16" nil t)
 
 ;; UTF-8 编码
 (set-language-environment "UTF-8")
@@ -45,6 +45,15 @@
 (column-number-mode 1)           ; 状态栏显示列号
 (setq recentf-max-saved-items 50)
 (global-set-key (kbd "C-,") 'duplicate-dwim)
+
+;; ==========================================
+;; 窗口分割：始终上下分屏
+;; ==========================================
+;; Emacs 30 用这两个阈值控制 display-buffer 的分割方向：
+;;   split-height-threshold = 0    → 高度允许就优先上下分
+;;   split-width-threshold  = nil  → 永远不左右分
+(setq split-height-threshold 0
+      split-width-threshold nil)
 
 ;; C 缩进：4 空格，不用 Tab 字符
 (setq c-default-style "linux"   ; linux 风格 = 4 空格（或用 "k&r"）
@@ -156,6 +165,6 @@
 (use-package treesit-auto
   :ensure t
   :config
-  (setq treesit-auto-install 'always)
+  (setq treesit-auto-install 'prompt)
   (treesit-auto-add-to-auto-mode-alist 'all)
   (global-treesit-auto-mode))
