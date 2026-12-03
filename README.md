@@ -25,7 +25,7 @@ GNU Stow
     *   使用 Neovim 0.12+ 内置的 `vim.pack` 作为插件管理器（无外部依赖）。
     *   极简 LSP-Free C 语言开发流：原生 `:make` + Quickfix。
     *   原生搜索替换：`rg` (ripgrep) + Quickfix 批量操作。
-    *   主题：TokyoNight。
+    *   主题：gruber-dark。
     *   集成 Neogit 进行 Git 可视化管理。
     *   Treesitter 
 
@@ -33,6 +33,7 @@ GNU Stow
     *   i3 快捷键，以及截图、屏幕亮度、MPRIS 媒体键脚本。
     *   i3status 状态栏：网速、电量、温度、CPU、内存、音量、时间。
     *   使用 `~/.xsessionrc` 给图形会话补 PATH（cargo、local/bin、~/opt/*/bin）。
+    *	lock.sh 设置锁屏壁纸
 
 *   **Emacs** (`~/.emacs.d`)
     *   Emacs 30.1 + native-comp + tree-sitter，`rust-ts-mode` 编辑 Rust。
