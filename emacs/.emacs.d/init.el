@@ -29,6 +29,11 @@
 ;; ==========================================
 (set-frame-font "Iosevka Nerd Font 16" nil t)
 
+;; 中文/日文/韩文用 Sarasa Gothic SC；扩展 B 生僻字回退到 HanaMinB
+(dolist (script '(han cjk-misc kana hangul bopomofo))
+  (set-fontset-font t script (font-spec :family "Sarasa Gothic SC")))
+(set-fontset-font t 'han (font-spec :family "HanaMinB") nil 'append)
+
 ;; UTF-8 编码
 (set-language-environment "UTF-8")
 (setq-default buffer-file-coding-system 'utf-8)
@@ -37,7 +42,6 @@
 ;; 5. 编辑体验增强（Emacs 内置功能）
 ;; ==========================================
 (show-paren-mode 1)              ; 括号高亮匹配
-;; smartparens 接管括号补全（见下方包配置），此处不再启用 electric-pair-mode
 (delete-selection-mode 1)        ; 选中文字后输入直接替换
 (global-auto-revert-mode 1)      ; 文件被外部改动时自动刷新
 (save-place-mode 1)              ; 记住上次光标位置
@@ -45,6 +49,11 @@
 (column-number-mode 1)           ; 状态栏显示列号
 (setq recentf-max-saved-items 50)
 (global-set-key (kbd "C-,") 'duplicate-dwim)
+
+;; M-x grep: 
+(setq grepprg "rg --vimgrep --color never")
+(setq grep-args "")
+
 
 ;; ==========================================
 ;; 窗口分割：始终上下分屏
@@ -55,13 +64,6 @@
 (setq split-height-threshold 0
       split-width-threshold nil)
 
-;; C 缩进：4 空格，不用 Tab 字符
-(setq c-default-style "linux"   ; linux 风格 = 4 空格（或用 "k&r"）
-      c-basic-offset 4)
-(add-hook 'c-mode-hook
-          (lambda ()
-            (setq indent-tabs-mode nil)   ; 用空格而不是 Tab 字符
-            (setq tab-width 4)))          ; Tab 显示宽度也设 4
 
 (global-unset-key (kbd "C-\\"))
 (setq default-input-method nil)
@@ -94,9 +96,20 @@
 (use-package vertico
   :ensure t
   :config
-  (vertico-mode 1))
+  (require 'vertico-directory)
+  (vertico-mode 1)
+  (vertico-multiform-mode 1)
+  ;; 按类别配置显示模式
+  (setq vertico-multiform-categories
+        '((buffer  flat)
+          (file    flat (vertico-cycle . t) (:keymap . vertico-directory-map))
+          (command reverse)
+          (default  vertico)))
+  )
 
 ;; ---- corfu：补全候选显示 ----
+;; eglot 通过 completion-at-point-functions 提供补全，corfu 负责显示候选。
+;; corfu-auto 设为 nil，只在手动 C-M-i 时弹出，不自动弹。
 (use-package corfu
   :ensure t
   :hook (prog-mode . corfu-mode)
@@ -113,9 +126,23 @@
         completion-category-overrides
         '((file (styles basic partial-completion)))))
 
-;; (use-package eglot
-;;  :hook ((c-mode . eglot-ensure)))
-;;         (rust-ts-mode . eglot-ensure)))
+
+
+;; ==========================================
+;; eglot：轻量 LSP 客户端，只做补全/跳转，不开诊断
+;; ==========================================
+(use-package eglot
+  :config
+  ;; 关闭诊断（flymake），错误靠 compile/grep
+  (setq eglot-stay-out-of '(flymake))
+
+  ;; eglot 内置能识别 rust-analyzer / basedpyright-langserver / clangd
+  ;;(add-hook 'rust-mode-hook          #'eglot-ensure)
+  (add-hook 'rust-ts-mode-hook       #'eglot-ensure)
+  (add-hook 'python-mode-hook        #'eglot-ensure)
+  (add-hook 'python-ts-mode-hook     #'eglot-ensure)
+  )
+
 (use-package magit
   :ensure t)
 
@@ -125,42 +152,27 @@
   (global-set-key (kbd "M-p") 'move-text-up)
   (global-set-key (kbd "M-n") 'move-text-down))
 
-;; 滚动行为由 custom.el 的 compilation-scroll-output 'first-error 控制：
-;; 有错误时自动滚到第一个错误处，无错误则不滚动。无需额外 hook。
+;; ---- Rust 编译错误跳转 ----
+;; 仅加载 rust-compile（错误正则），编辑用 rust-ts-mode，不加载 rust-mode
+(require 'rust-compile)
 
-;; ---- Rust：原生 compile + workspace root 定位 ----
-;; 加载 rust-mode 仅为借用其 rust-compile 错误正则，
-;; 让原生 compile 能正确解析 rustc 的 --> file:line:col 输出，
-;; .rs 文件编辑仍走 rust-ts-mode，不受此影响。
-(use-package rust-mode
-  :ensure t)
+(use-package cargo-mode
+  :ensure t
+  :hook
+  (rust-ts-mode . cargo-minor-mode)
+  :config
+  (setq compilation-scroll-output t))
 
-;; 原生 compile 在 Rust 项目里自动定位 workspace root，
-;; 解决在子目录打开 .rs 文件时错误路径解析不到的问题，其他编译不受影响。
-(defun my/rust-workspace-root ()
-  "返回当前 Rust workspace 的根目录；不在 cargo 项目里时返回 nil。"
-  (let ((output (string-trim
-                 (shell-command-to-string
-                  "cargo locate-project --workspace --message-format=plain 2>/dev/null"))))
-    (unless (string-empty-p output)
-      (directory-file-name (file-name-directory output)))))
-
-(defun my/compile-rust-workspace (orig &rest args)
-  "around advice：Rust 模式下跑 cargo 时，自动在 workspace root 下编译。"
-  (let ((command (car-safe args)))
-    (if (and (memq major-mode '(rust-mode rust-ts-mode))
-             command
-             (string-match-p "\\bcargo\\b" command))
-        (let ((root (my/rust-workspace-root)))
-          (if root
-              (let ((default-directory root))
-                (apply orig args))
-            (apply orig args)))
-      (apply orig args))))
-
-(advice-add 'compile :around #'my/compile-rust-workspace)
-
-(add-to-list 'auto-mode-alist '("\\.rs\\'" . rust-ts-mode))
+;; ---- next-error（grep/compile 跳转）：复用窗口，避免越跳越多 ----
+;; 从 *grep* / *compilation* 里按 RET 跳转时，compilation-goto-locus 会
+;; 用 pop-to-buffer 把目标文件显示到“另一个窗口”。默认只有目标文件已经
+;; 显示在某个窗口里时才复用它，否则就切分/新开窗口；于是每跳到一个还没
+;; 显示的文件就会多一个窗口。这里改成：能复用就复用，否则替换一个已有窗口。
+(defun my/next-error-reuse-window (orig &rest args)
+  (let ((display-buffer-base-action
+         '((display-buffer-reuse-window display-buffer-use-some-window))))
+    (apply orig args)))
+(advice-add 'compilation-goto-locus :around #'my/next-error-reuse-window)
 
 (use-package treesit-auto
   :ensure t
@@ -168,3 +180,17 @@
   (setq treesit-auto-install 'prompt)
   (treesit-auto-add-to-auto-mode-alist 'all)
   (global-treesit-auto-mode))
+
+;; multiple-cursors 
+(require 'multiple-cursors)
+;; 按行添加光标
+(global-set-key (kbd "C-S-c C-S-c") 'mc/edit-lines)
+
+(global-set-key (kbd "C->") 'mc/mark-next-like-this)
+(global-set-key (kbd "C-<") 'mc/mark-previous-like-this)
+(global-set-key (kbd "C-c C-<") 'mc/mark-all-like-this)
+
+(add-hook 'magit-status-mode-hook   #'multiple-cursors-mode)
+(add-hook 'compilation-mode-hook    #'multiple-cursors-mode)
+(add-hook 'dired-mode-hook          #'multiple-cursors-mode)
+
