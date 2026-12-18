@@ -1,23 +1,5 @@
 # My Dotfiles
-
 GNU Stow 
-~dotfiles/
-└──nvim/.config/nvim/
-    ├── after
-    │   └── ftplugin
-    │       └── lua.lua
-    ├── init.lua
-    ├── lua
-    │   ├── config
-    │   │   ├── autocmds.lua
-    │   │   ├── keymaps.lua
-    │   │   └── options.lua
-    │   └── plugins
-    │       ├── init.lua
-    │       ├── neogit.lua
-    │       ├── tokyonight.lua
-    │       └── treesitter.lua
-    └── nvim-pack-lock.json
 
 ## 📂 包含的配置
 
