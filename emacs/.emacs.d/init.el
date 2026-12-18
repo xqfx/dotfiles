@@ -1,4 +1,7 @@
 ;;; -*- lexical-binding: t; -*-
+(setq custom-file (expand-file-name "custom.el" user-emacs-directory))
+(load custom-file)
+
 ;; 包源：early-init.el 中已设置；这里重复一份，兼容不加载 early-init 的
 ;; 场景（如 batch / daemon），保证任何启动方式下包源都正确。
 (setq package-archives '(("gnu"   . "https://mirrors.tuna.tsinghua.edu.cn/elpa/gnu/")
@@ -6,8 +9,6 @@
 ;; 幂等调用：交互式启动时 Emacs 27+ 已自动初始化，这里重复调用无害。
 (package-initialize)
 
-;; 高亮当前行
-(global-hl-line-mode t)
 
 ;; 备份文件：集中到 backups/，并保留多个历史版本
 (setq backup-directory-alist
@@ -47,6 +48,7 @@
 (save-place-mode 1)              ; 记住上次光标位置
 (recentf-mode 1)                 ; 记住最近打开的文件
 (column-number-mode 1)           ; 状态栏显示列号
+(global-hl-line-mode t)          ; 高亮当前行
 (setq recentf-max-saved-items 50)
 (global-set-key (kbd "C-,") 'duplicate-dwim)
 
@@ -54,9 +56,14 @@
 (setq grepprg "rg --vimgrep --color never")
 (setq grep-args "")
 
+;; ---- 跳转/打开缓冲区时的窗口策略 ----
+;; 覆盖编译跳转、man 页面点击链接等所有 display-buffer 场景：
+;; 优先复用已显示目标缓冲区的窗口（控制窗口数量，避免越开越多）；
+;; 需要开新窗口时，在选中窗口下方上下分屏（配合下方阈值，永不左右分）。
+(setq display-buffer-base-action
+      '((display-buffer-reuse-window
+         display-buffer-below-selected)))
 
-;; ==========================================
-;; 窗口分割：始终上下分屏
 ;; ==========================================
 ;; Emacs 30 用这两个阈值控制 display-buffer 的分割方向：
 ;;   split-height-threshold = 0    → 高度允许就优先上下分
@@ -64,23 +71,20 @@
 (setq split-height-threshold 0
       split-width-threshold nil)
 
-
+;; 不使用emacs的输入法
 (global-unset-key (kbd "C-\\"))
 (setq default-input-method nil)
 
-(setq custom-file (expand-file-name "custom.el" user-emacs-directory))
-(load custom-file)
+
 
 ;; (use-package zenburn-theme
 ;;   :ensure t
 ;;   :config
 ;;   (load-theme 'zenburn t))
 
-(use-package gruber-darker-theme
-  :ensure t
-  :config
-  (load-theme 'gruber-darker t))
-
+;; use fork rexim/gruber-darker-theme
+(add-to-list 'custom-theme-load-path (expand-file-name "~/src/gruber-darker-theme"))
+(load-theme 'gruber-darker t)
 
 ;; ---- smartparens：智能括号补全（替代 electric-pair-mode）----
 ;; 还能自动包裹选中文字：选中后敲 ( 自动变成 (选中内容)。
@@ -99,7 +103,6 @@
   (require 'vertico-directory)
   (vertico-mode 1)
   (vertico-multiform-mode 1)
-  ;; 按类别配置显示模式
   (setq vertico-multiform-categories
         '((buffer  flat)
           (file    flat (vertico-cycle . t) (:keymap . vertico-directory-map))
@@ -108,8 +111,6 @@
   )
 
 ;; ---- corfu：补全候选显示 ----
-;; eglot 通过 completion-at-point-functions 提供补全，corfu 负责显示候选。
-;; corfu-auto 设为 nil，只在手动 C-M-i 时弹出，不自动弹。
 (use-package corfu
   :ensure t
   :hook (prog-mode . corfu-mode)
@@ -126,8 +127,6 @@
         completion-category-overrides
         '((file (styles basic partial-completion)))))
 
-
-
 ;; ==========================================
 ;; eglot：轻量 LSP 客户端，只做补全/跳转，不开诊断
 ;; ==========================================
@@ -136,25 +135,63 @@
   ;; 关闭诊断（flymake），错误靠 compile/grep
   (setq eglot-stay-out-of '(flymake))
 
-  ;; eglot 内置能识别 rust-analyzer / basedpyright-langserver / clangd
-  ;;(add-hook 'rust-mode-hook          #'eglot-ensure)
-  (add-hook 'rust-ts-mode-hook       #'eglot-ensure)
-  (add-hook 'python-mode-hook        #'eglot-ensure)
-  (add-hook 'python-ts-mode-hook     #'eglot-ensure)
+  ;; ---- 让 basedpyright 自动跟随项目根目录的 .venv ----
+  ;; eglot 的 contact（启动命令）可以是函数，动态返回命令列表。
+  ;; 这里把 Python 的 contact 替换为自定义函数：启动 basedpyright-langserver 时，
+  ;; 自动注入 --pythonpath，指向当前项目根目录下的 .venv/bin/python，
+  ;; 这样补全/跳转就基于项目自己的虚拟环境，而非系统 Python。
+  (defun my/eglot-find-venv-python ()
+    "从当前缓冲区文件位置向上查找，返回项目 .venv/bin/python 的绝对路径。
+
+找不到（或不在文件缓冲区中）时返回 nil。"
+    (when buffer-file-name
+      (let ((dir (file-name-directory (buffer-file-name)))
+            (venv-bin ".venv/bin/python"))
+        (while (and dir (not (file-executable-p (expand-file-name venv-bin dir))))
+          (setq dir (file-name-as-directory (file-name-directory dir))))
+        (when (and dir (file-executable-p (expand-file-name venv-bin dir)))
+          (expand-file-name venv-bin dir)))))
+
+  (defun my/eglot-python-contact (_interactive)
+    "构建 basedpyright-langserver 启动命令，自动附带项目 .venv 的 --pythonpath。
+
+项目下没有 .venv 时退回默认（不传 pythonpath，由 basedpyright 自行探测）。"
+    (let ((venv-python (my/eglot-find-venv-python)))
+      (if venv-python
+          (list "basedpyright-langserver" "--stdio"
+                "--pythonpath" venv-python)
+        (list "basedpyright-langserver" "--stdio"))))
+
+  ;; 替换 eglot-server-programs 中 Python 条目的 contact 为上面的动态函数
+  (dolist (entry eglot-server-programs)
+    (when (and (consp (car entry))
+               (cl-some (lambda (m) (eq m 'python-mode)) (car entry)))
+      (setcdr entry #'my/eglot-python-contact)))
+
+  :hook
+  (rust-ts-mode . eglot-ensure)
+  (python-mode . eglot-ensure)
+  (python-ts-mode . eglot-ensure)
   )
 
 (use-package magit
-  :ensure t)
+  :ensure t
+  :commands (magit-status magit-log magit-diff
+                         magit-stage magit-commit
+                         magit-pull magit-push))
 
 (use-package move-text
   :ensure t
-  :config
-  (global-set-key (kbd "M-p") 'move-text-up)
-  (global-set-key (kbd "M-n") 'move-text-down))
+  :bind
+  ("M-p" . move-text-up)
+  ("M-n" . move-text-down))
 
 ;; ---- Rust 编译错误跳转 ----
 ;; 仅加载 rust-compile（错误正则），编辑用 rust-ts-mode，不加载 rust-mode
-(require 'rust-compile)
+(use-package rust-mode
+  :ensure t
+  :init
+  (require 'rust-compile))
 
 (use-package cargo-mode
   :ensure t
@@ -163,16 +200,7 @@
   :config
   (setq compilation-scroll-output t))
 
-;; ---- next-error（grep/compile 跳转）：复用窗口，避免越跳越多 ----
-;; 从 *grep* / *compilation* 里按 RET 跳转时，compilation-goto-locus 会
-;; 用 pop-to-buffer 把目标文件显示到“另一个窗口”。默认只有目标文件已经
-;; 显示在某个窗口里时才复用它，否则就切分/新开窗口；于是每跳到一个还没
-;; 显示的文件就会多一个窗口。这里改成：能复用就复用，否则替换一个已有窗口。
-(defun my/next-error-reuse-window (orig &rest args)
-  (let ((display-buffer-base-action
-         '((display-buffer-reuse-window display-buffer-use-some-window))))
-    (apply orig args)))
-(advice-add 'compilation-goto-locus :around #'my/next-error-reuse-window)
+
 
 (use-package treesit-auto
   :ensure t
@@ -181,16 +209,19 @@
   (treesit-auto-add-to-auto-mode-alist 'all)
   (global-treesit-auto-mode))
 
-;; multiple-cursors 
-(require 'multiple-cursors)
-;; 按行添加光标
-(global-set-key (kbd "C-S-c C-S-c") 'mc/edit-lines)
+;; multiple-cursors
+(use-package multiple-cursors
+  :ensure t
+  :config
+  ;; 按行添加光标
+  (global-set-key (kbd "C-S-c C-S-c") 'mc/edit-lines)
 
-(global-set-key (kbd "C->") 'mc/mark-next-like-this)
-(global-set-key (kbd "C-<") 'mc/mark-previous-like-this)
-(global-set-key (kbd "C-c C-<") 'mc/mark-all-like-this)
+  (global-set-key (kbd "C->") 'mc/mark-next-like-this)
+  (global-set-key (kbd "C-<") 'mc/mark-previous-like-this)
+  (global-set-key (kbd "C-c C-<") 'mc/mark-all-like-this)
 
-(add-hook 'magit-status-mode-hook   #'multiple-cursors-mode)
-(add-hook 'compilation-mode-hook    #'multiple-cursors-mode)
-(add-hook 'dired-mode-hook          #'multiple-cursors-mode)
+  (add-hook 'magit-status-mode-hook   #'multiple-cursors-mode)
+  (add-hook 'compilation-mode-hook    #'multiple-cursors-mode)
+  (add-hook 'dired-mode-hook          #'multiple-cursors-mode)
+  )
 
